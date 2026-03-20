@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAE HOME — Render Tool</title>
+  <meta name="description"
+    content="Generatore di render fotorealistici per ristrutturazioni edili via intelligenza artificiale." />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+</head>
+
+<body>
+  <div class="bg-decoration shape-1"></div>
+  <div class="bg-decoration shape-2"></div>
+  <div class="bg-decoration shape-3"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Gallery Drawer Overlay -->
+  <div id="gallery-overlay" class="gallery-overlay hidden" aria-hidden="true"></div>
+  <aside id="gallery-drawer" class="gallery-drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <h3>Cronologia Render</h3>
+      <button id="btn-close-gallery" class="icon-btn-sm" title="Chiudi">✕</button>
+    </div>
+    <div id="gallery-list" class="gallery-list">
+      <p class="gallery-empty">Nessun render ancora generato.</p>
+    </div>
+  </aside>
+
+  <div class="app-container">
+    <header class="app-header">
+      <div class="logo-mark">⬡</div>
+      <h1>MAE HOME <span class="gradient-text">Render Tool</span></h1>
+      <p class="subtitle">Progetta la tua ristrutturazione in pochi secondi con l'Intelligenza Artificiale.</p>
+    </header>
+
+    <!-- Settings Bar -->
+    <div class="settings-bar" id="settings-bar">
+      <div class="settings-bar-inner">
+        <div class="setting-item">
+          <label for="provider-select">Provider</label>
+          <div class="select-wrapper compact">
+            <select id="provider-select">
+              <option value="google">Google Gemini</option>
+              <option value="fal">Fal.ai</option>
+              <option value="replicate" disabled>Replicate (Soon)</option>
+            </select>
+            <svg class="select-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+              fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </div>
+        <div class="setting-item">
+          <label for="model-select">Modello</label>
+          <div class="select-wrapper compact">
+            <select id="model-select">
+              <optgroup id="google-models" label="Google Gemini">
+                <option value="gemini-3.1-flash-image-preview">Gemini Flash (Veloce)</option>
+                <option value="gemini-3-pro-image-preview">Gemini Pro (Qualità)</option>
+              </optgroup>
+              <optgroup id="fal-generate-models" label="Fal.ai — Genera" class="hidden">
+                <option value="fal-ai/flux-2-pro">Flux 2 Pro</option>
+                <option value="fal-ai/nano-banana-2">Nano Banana 2 (Gemini)</option>
+              </optgroup>
+              <optgroup id="fal-edit-models" label="Fal.ai — Edit Image" class="hidden">
+                <option value="fal-ai/flux-2-pro/edit">Flux 2 Pro Edit ⭐</option>
+                <option value="fal-ai/nano-banana-2/edit">Nano Banana 2 Edit</option>
+                <option value="fal-ai/bytedance/seedream/v4.5">SeedDream v4.5</option>
+              </optgroup>
+              <option value="custom">Custom...</option>
+            </select>
+            <svg class="select-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+              fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </div>
+        <div id="custom-model-wrapper" class="setting-item hidden">
+          <label for="custom-model-id">Model ID</label>
+          <input type="text" id="custom-model-id" placeholder="model-id" class="compact-input">
+        </div>
+        <div id="api-key-wrapper" class="setting-item hidden">
+          <label for="external-api-key">API Key</label>
+          <div class="password-wrapper compact">
+            <input type="password" id="external-api-key" placeholder="API Key..." class="compact-input">
+            <button type="button" class="icon-btn-sm" id="toggle-api-key" title="Mostra/Nascondi">👁</button>
+          </div>
+        </div>
+        <!-- Fal.ai Strength Slider -->
+        <div id="strength-wrapper" class="setting-item hidden">
+          <label for="strength-slider">Fedeltà <span id="strength-value">0.85</span></label>
+          <input type="range" id="strength-slider" min="0.1" max="1.0" step="0.05" value="0.85" class="compact-slider">
+        </div>
+        <!-- Spacer -->
+        <div style="flex:1"></div>
+        <!-- Gallery + Save buttons -->
+        <button id="btn-open-gallery" class="bar-btn" title="Cronologia Render">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="14" y="14" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+          </svg>
+          <span class="bar-btn-label">Gallery</span>
+          <span id="gallery-badge" class="badge hidden">0</span>
+        </button>
+        <button id="btn-save-project" class="bar-btn" title="Salva Progetto ZIP">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span class="bar-btn-label">Salva</span>
+        </button>
+      </div>
+    </div>
+
+    <main class="workflow-container">
+
+      <!-- SEZIONE A: Upload & Preview con Annotazioni -->
+      <section id="section-a" class="card active">
+        <div class="card-header">
+          <span class="step-number">1</span>
+          <h2>Upload Immagine</h2>
+        </div>
+        <div class="card-body">
+          <div id="drop-zone" class="upload-area">
+            <div class="upload-content">
+              <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+                class="upload-icon">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <p>Trascina un'immagine qui o <strong>clicca per sfogliare</strong></p>
+              <span class="supported-formats">JPG, PNG, WEBP — Max 10MB</span>
+            </div>
+            <input type="file" id="file-input" accept="image/jpeg, image/png, image/webp" hidden />
+          </div>
+
+          <div id="preview-container" class="preview-container hidden">
+            <!-- Canvas per annotazioni sovrapposto all'immagine -->
+            <div id="canvas-wrapper" class="canvas-wrapper">
+              <img id="image-preview" src="" alt="Anteprima" />
+              <canvas id="annotation-canvas"></canvas>
+            </div>
+            <!-- Toolbar annotazioni -->
+            <div id="annotation-toolbar" class="annotation-toolbar">
+              <button class="anno-btn active" data-tool="none" title="Nessuno strumento">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2">
+                  <path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" />
+                </svg>
+              </button>
+              <button class="anno-btn" data-tool="freehand" title="Disegno libero">✏️</button>
+              <button class="anno-btn" data-tool="circle" title="Cerchio">⭕</button>
+              <button class="anno-btn" data-tool="arrow" title="Freccia">➡️</button>
+              <input type="color" id="anno-color" value="#ff3333" title="Colore" class="anno-color-picker">
+              <button class="anno-btn" id="btn-clear-annotations" title="Cancella annotazioni">🗑️</button>
+            </div>
+            <div class="preview-actions">
+              <button id="btn-change-image" class="btn ghost-btn">Cambia Immagine</button>
+              <button id="btn-analyze" class="btn primary-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <path d="m21 21-4.3-4.3"></path>
+                </svg>
+                Analizza con AI
+              </button>
+            </div>
+            <div id="loading-analyze" class="loader-container hidden">
+              <div class="loader-bar">
+                <div class="loader-bar-fill"></div>
+              </div>
+              <p>Analisi ambiente in corso...</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEZIONE B: Auto Analysis -->
+      <section id="section-b" class="card locked">
+        <div class="card-header">
+          <span class="step-number">2</span>
+          <h2>Analisi Automatica</h2>
+        </div>
+        <div class="card-body">
+          <div class="form-group">
+            <div class="flex-between">
+               <label>Risultato Rilevamento</label>
+               <button id="btn-toggle-raw-json" class="ghost-btn" style="font-size:0.7rem; padding:0;">[Raw JSON]</button>
+            </div>
+            <textarea id="analysis-output" class="readonly-textarea hidden" readonly rows="3"
+              placeholder="L'analisi apparirà qui..."></textarea>
+            
+            <div id="json-editor-ui" class="json-editor-ui hidden">
+               <div class="json-summary">
+                 <div class="json-summary-item">
+                    <span class="json-summary-label">Stile:</span>
+                    <input type="text" id="json-design-style" class="json-ghost-input" placeholder="Stile rilevato..." />
+                 </div>
+                 <div class="json-summary-item">
+                    <span class="json-summary-label">Palette:</span>
+                    <input type="text" id="json-color-palette" class="json-ghost-input" placeholder="Colori rilevati..." />
+                 </div>
+               </div>
+               <h4 class="json-elements-title">Elementi Architettonici (Clicca per modificare)</h4>
+               <div id="json-elements-list" class="json-elements-list">
+                  <!-- JS incapsula qui le card dinamiche -->
+               </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="env-type">Tipologia Ambiente</label>
+            <div class="select-wrapper">
+              <select id="env-type">
+                <option value="auto">Rilevato Automaticamente</option>
+                <option value="interno">Ambiente Interno</option>
+                <option value="esterno">Ambiente Esterno</option>
+              </select>
+              <svg class="select-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEZIONE C: Desired Edits -->
+      <section id="section-c" class="card locked">
+        <div class="card-header">
+          <span class="step-number">3</span>
+          <h2>Le tue Modifiche</h2>
+        </div>
+        <div class="card-body">
+          <p class="section-desc">Descrivi le modifiche in linguaggio naturale.</p>
+          <div class="form-group">
+            <textarea id="user-edits" rows="4"
+              placeholder="Es: Piastrelle grigio cemento 60x60, pareti bianche, box doccia walk-in, sanitari sospesi..."></textarea>
+          </div>
+          <div class="style-ref-section" style="margin-bottom: 1.5rem;">
+               <label>Aggiungi Stile di Riferimento (Opzionale)</label>
+               <input type="file" id="style-ref-input-c" accept="image/jpeg, image/png, image/webp" multiple class="hidden">
+               <button id="btn-upload-style-c" class="ghost-btn">
+                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                       <polyline points="17 8 12 3 7 8"></polyline>
+                       <line x1="12" y1="3" x2="12" y2="15"></line>
+                   </svg>
+                   Seleziona Immagini Stile
+               </button>
+               <div id="style-ref-preview-container-c" class="hidden" style="margin-top: 0.5rem; display: flex; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+                   <!-- JS will inject thumbnails here -->
+               </div>
+          </div>
+          <button id="btn-generate-prompt" class="btn primary-btn outline" disabled>
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+            </svg>
+            Ottimizza Prompt
+          </button>
+          <div id="loading-prompt" class="loader-container hidden">
+            <div class="loader-bar">
+              <div class="loader-bar-fill"></div>
+            </div>
+            <p>Generazione prompt tecnico...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEZIONE D: Prompt Review + Genera -->
+      <section id="section-d" class="card locked">
+        <div class="card-header">
+          <span class="step-number">4</span>
+          <h2>Prompt & Generazione</h2>
+        </div>
+        <div class="card-body">
+          <p class="section-desc">Prompt ottimizzato. Modificalo se vuoi, poi genera il render.</p>
+          <div class="form-group pro-textarea-wrapper">
+            <textarea id="optimized-prompt" rows="6"></textarea>
+          </div>
+          <!-- Selettore varianti -->
+          <div class="variants-row">
+            <label for="variant-count">Varianti da generare</label>
+            <div class="select-wrapper compact variant-select">
+              <select id="variant-count">
+                <option value="1">1 immagine</option>
+                <option value="2">2 varianti</option>
+                <option value="3">3 varianti</option>
+                <option value="4">4 varianti</option>
+              </select>
+              <svg class="select-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </div>
+          </div>
+          <button id="btn-generate-render" class="btn magic-btn" disabled>
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <span>Genera Render</span>
+          </button>
+          <div id="loading-render" class="loader-container magic-loader hidden">
+            <div class="loader-bar green">
+              <div class="loader-bar-fill"></div>
+            </div>
+            <p id="loading-render-text">Generazione render in corso...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEZIONE F: Risultato -->
+      <section id="section-f" class="card locked">
+        <div class="card-header highlight">
+          <span class="step-number done">✓</span>
+          <h2>Risultato</h2>
+        </div>
+        <div class="card-body">
+
+          <!-- Variants Grid (se > 1 variante) -->
+          <div id="variants-grid" class="variants-grid hidden"></div>
+
+          <!-- Before/After Slider -->
+          <div id="slider-container" class="slider-container hidden">
+            <div class="slider-images">
+              <img id="slider-before" class="slider-img" src="" alt="Originale" />
+              <img id="slider-after" class="slider-img slider-after" src="" alt="Render" />
+              <div id="slider-handle" class="slider-handle">
+                <div class="slider-handle-line"></div>
+                <div class="slider-handle-knob">↔</div>
+                <div class="slider-handle-line"></div>
+              </div>
+              <span class="slider-label slider-label-left">ORIGINALE</span>
+              <span class="slider-label slider-label-right">RENDER AI</span>
+            </div>
+          </div>
+
+          <div id="render-actions" class="action-buttons hidden">
+            <button id="btn-download" class="btn primary-btn">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Scarica PNG
+            </button>
+            <button id="btn-new-iteration" class="btn secondary-btn">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <polyline points="3 3 3 8 8 8"></polyline>
+              </svg>
+              Ricomincia
+            </button>
+            <button id="btn-refine" class="btn refine-btn">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+              </svg>
+              Raffina Risultato
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEZIONE G: Refine -->
+      <section id="section-g" class="card locked hidden">
+        <div class="card-header refine-header">
+          <span class="step-number refine-num">↻</span>
+          <h2>Raffina Risultato</h2>
+        </div>
+        <div class="card-body">
+          <div class="refine-source-preview" style="position: relative;">
+            <span class="comparison-label render-label">Immagine da raffinare</span>
+            <img id="refine-source-img" src="" alt="Render da raffinare" />
+            <canvas id="refine-annotation-canvas" class="annotation-canvas"></canvas>
+          </div>
+          
+           <!-- Toolbar Annotazioni Refinement -->
+          <div class="anno-toolbar" style="margin-top: 0.5rem; margin-bottom: 1rem;">
+             <div class="anno-tools">
+                 <button class="anno-btn active" data-tool="none" title="Nessuno">🖐️</button>
+                 <button class="anno-btn" data-tool="freehand" title="Matita (Mano libera)">✏️</button>
+                 <button class="anno-btn" data-tool="circle" title="Cerchio">⭕</button>
+                 <button class="anno-btn" data-tool="arrow" title="Freccia">↗️</button>
+             </div>
+             <div class="anno-color-picker">
+                 <input type="color" id="refine-anno-color" value="#ff3366" title="Colore annotazione">
+             </div>
+             <button id="btn-clear-refine-annotations" class="ghost-btn">Pulisci Area</button>
+          </div>
+
+          <p class="section-desc">Descrivi le modifiche da applicare a questo render.</p>
+          <div class="form-group">
+            <textarea id="refine-edits" rows="3"
+              placeholder="Es: Cambia il colore delle pareti in grigio chiaro..."></textarea>
+          </div>
+          
+          <div class="style-ref-section" style="margin-bottom: 1.5rem;">
+               <label>Aggiungi Stile di Riferimento (Opzionale)</label>
+               <input type="file" id="style-ref-input-g" accept="image/jpeg, image/png, image/webp" multiple class="hidden">
+               <button id="btn-upload-style-g" class="ghost-btn">
+                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                       <polyline points="17 8 12 3 7 8"></polyline>
+                       <line x1="12" y1="3" x2="12" y2="15"></line>
+                   </svg>
+                   Seleziona Immagini Stile
+               </button>
+               <div id="style-ref-preview-container-g" class="hidden" style="margin-top: 0.5rem; display: flex; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+                   <!-- JS will inject thumbnails here -->
+               </div>
+          </div>
+          <button id="btn-refine-generate-prompt" class="btn primary-btn outline" disabled>Ottimizza Prompt
+            Raffinamento</button>
+          <div id="loading-refine-prompt" class="loader-container hidden">
+            <div class="loader-bar">
+              <div class="loader-bar-fill"></div>
+            </div>
+            <p>Prompt raffinamento...</p>
+          </div>
+          <div id="refine-prompt-section" class="hidden" style="margin-top:1.5rem;">
+            <div class="form-group pro-textarea-wrapper">
+              <textarea id="refine-optimized-prompt" rows="5"></textarea>
+            </div>
+            <button id="btn-refine-render" class="btn magic-btn" disabled>Genera Raffinamento</button>
+            <div id="loading-refine-render" class="loader-container magic-loader hidden">
+              <div class="loader-bar green">
+                <div class="loader-bar-fill"></div>
+              </div>
+              <p>Raffinamento in corso...</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Save Project Modal -->
+    <div id="save-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <h3>Salva Progetto</h3>
+        <p>Verrà scaricato un file ZIP contenente l'immagine originale, l'analisi, i prompt e tutti i render generati.
+        </p>
+        <div class="form-group">
+          <label for="client-name">Nome Cliente / Progetto</label>
+          <input type="text" id="client-name" placeholder="Es: Rossi - Bagno Piano Terra">
+        </div>
+        <div class="modal-actions">
+          <button id="btn-save-confirm" class="btn primary-btn">Scarica ZIP</button>
+          <button id="btn-save-cancel" class="btn secondary-btn">Annulla</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="app-footer">
+      <p>Mae Home Render Tool — Crescerai Agency © 2026</p>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+
+</html>
