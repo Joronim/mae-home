@@ -70,7 +70,7 @@ let currentAnalysisData = null; // Stores parsed JSON globally
 let styleFilesC = [];
 let styleFilesG = [];
 
-const googleApiKey = 'AIzaSyDQKzstFGU7I8DjlATkHGoHydFp9zLvnME';
+const googleApiKey = import.meta.env.VITE_GOOGLE_API_KEY || '';
 
 // ═══════════════════════════════════════
 // ██  TOAST
@@ -594,6 +594,7 @@ btnAnalyze.addEventListener('click', async () => {
     btnAnalyze.disabled = true;
     loadingAnalyze.classList.remove('hidden');
     try {
+        if (!googleApiKey) { throw new Error("API Key Google Gemini mancante. Configurala in Vercel."); }
         // Invia immagine annotata se ci sono annotazioni
         const fileToSend = hasAnnotations() ? getAnnotatedImageFile() : currentImageFile;
         const resultText = await analyzeEnvironment(fileToSend, googleApiKey);
